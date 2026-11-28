@@ -1,0 +1,17 @@
+{
+  "style": "1",
+  "id": "sample-assignment",
+  "title": "Sample Assignment",
+  "heading": "Sample Course: Handwritten Assignment",
+  "outputPath": "/tmp/sample_assignment.pdf",
+  "items": [
+    {
+      "question": "Q1: Explain the difference between a Stack and a Queue with one real-world use case for each.",
+      "answer": "A Stack and a Queue are linear data structures that differ in element removal order.\n1. Stack (LIFO - Last In, First Out): Elements are inserted (push) and removed (pop) from the same end called the top. Use case: Function call stack and undo/redo history in editors.\n2. Queue (FIFO - First In, First Out): Elements are inserted at the rear (enqueue) and removed from the front (dequeue). Use case: CPU task scheduling and print spoolers."
+    },
+    {
+      "question": "Q2: Write a C++ function to compute the factorial of a non-negative integer.",
+      "answer": "Iterative C++ implementation:\nint factorial(int n) {\n    int res = 1;\n    for (int i = 2; i <= n; i++) {\n        res *= i;\n    }\n    return res;\n}\nTime Complexity: O(n), Space Complexity: O(1)."
+    }
+  ]
+}

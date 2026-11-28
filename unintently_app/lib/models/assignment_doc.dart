@@ -1,17 +1,20 @@
 import 'dart:convert';
 
 class QAItem {
+  String? marginLabel;
   String question;
   String answer;
 
-  QAItem({required this.question, required this.answer});
+  QAItem({this.marginLabel, required this.question, required this.answer});
 
   Map<String, dynamic> toMap() => {
+    if (marginLabel != null) 'marginLabel': marginLabel,
     'question': question,
     'answer': answer,
   };
 
   factory QAItem.fromMap(Map<String, dynamic> map) => QAItem(
+    marginLabel: map['marginLabel'],
     question: map['question'] ?? '',
     answer: map['answer'] ?? '',
   );
@@ -32,6 +35,8 @@ class AssignmentDoc {
   String paperAsset;
   bool hasMobileShadow;
   bool isCompleted;
+  Map<String, dynamic>? paperMetricsOverride;
+  Map<String, dynamic>? fontCalibrationOverride;
   DateTime createdAt;
   DateTime updatedAt;
 
@@ -50,6 +55,8 @@ class AssignmentDoc {
     this.paperAsset = 'assets/images/ruled1.jpg',
     this.hasMobileShadow = false,
     this.isCompleted = false,
+    this.paperMetricsOverride,
+    this.fontCalibrationOverride,
     DateTime? createdAt,
     DateTime? updatedAt,
   })  : items = items ?? [],
@@ -212,6 +219,12 @@ class AssignmentDoc {
       paperAsset: map['paperAsset'] ?? 'assets/images/ruled1.jpg',
       hasMobileShadow: map['hasMobileShadow'] ?? false,
       isCompleted: map['isCompleted'] ?? false,
+      paperMetricsOverride: map['paperMetrics'] is Map
+          ? Map<String, dynamic>.from(map['paperMetrics'] as Map)
+          : null,
+      fontCalibrationOverride: map['fontCalibration'] is Map
+          ? Map<String, dynamic>.from(map['fontCalibration'] as Map)
+          : null,
       createdAt: map['createdAt'] != null
           ? DateTime.tryParse(map['createdAt']) ?? DateTime.now()
           : DateTime.now(),

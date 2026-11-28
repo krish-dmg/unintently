@@ -155,17 +155,5 @@ class PaperTemplateOption {
       assetPath: 'assets/images/blank.jpeg',
       typeDescription: 'Soft ivory plain unruled sheet',
     ),
-    PaperTemplateOption(
-      id: 'grey_page',
-      name: 'Grey Recycled',
-      assetPath: 'assets/images/GreyPage.png',
-      typeDescription: 'Grey craft notebook paper',
-    ),
-    PaperTemplateOption(
-      id: 'print_ruled',
-      name: 'Print Ready Ruled',
-      assetPath: 'assets/images/printRuled1.png',
-      typeDescription: 'High-contrast ruled printing sheet',
-    ),
   ];
 }

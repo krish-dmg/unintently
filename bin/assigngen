@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+"""Official CLI for AI/human handwritten assignment PDF generation."""
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+APP_DIR = ROOT / "unintently_app"
+FONTS_DIR = APP_DIR / "assets" / "fonts"
+IMAGES_DIR = APP_DIR / "assets" / "images"
+
+STYLES = {
+    "1": {
+        "label": "Classic Register (Writing7 + ruled2.jpg — bold dark royal blue technical cursive)",
+        "aliases": ["style1", "classic_register", "krish"],
+        "fontFamily": "Writing7",
+        "paperAsset": "assets/images/ruled2.jpg",
+        "questionColorValue": 0xFF11131A,
+        "answerColorValue": 0xFF0D2C7A,
+        "hasMobileShadow": True,
+    },
+    "2": {
+        "label": "Cursive Red-Margin (intentlyR1 + ruled5.jpg — natural flowing student cursive)",
+        "aliases": ["style2", "cursive_red", "saurav"],
+        "fontFamily": "intentlyR1",
+        "paperAsset": "assets/images/ruled5.jpg",
+        "questionColorValue": 0xFF1F2023,
+        "answerColorValue": 0xFF124090,
+        "hasMobileShadow": True,
+    },
+    "3": {
+        "label": "Formal Assignment Sheet (Writing2 + ruledAssignment.jpeg — fluid ballpoint on Red Winge)",
+        "aliases": ["style3", "assignment_sheet", "shubham"],
+        "fontFamily": "Writing2",
+        "paperAsset": "assets/images/ruledAssignment.jpeg",
+        "questionColorValue": 0xFF202225,
+        "answerColorValue": 0xFF183B82,
+        "hasMobileShadow": True,
+    },
+    "4": {
+        "label": "Loose-Leaf Exam (intentlyR11 + ruled3.jpg — crisp upright pen on 2-hole punch sheet)",
+        "aliases": ["style4", "looseleaf_exam"],
+        "fontFamily": "intentlyR11",
+        "paperAsset": "assets/images/ruled3.jpg",
+        "questionColorValue": 0xFF1D1F24,
+        "answerColorValue": 0xFF16367D,
+        "hasMobileShadow": True,
+    },
+    "5": {
+        "label": "Ornate Register (intentlyR12 + ruled4.jpg — smooth bold ballpoint on Date/Page register)",
+        "aliases": ["style5", "ornate_register"],
+        "fontFamily": "intentlyR12",
+        "paperAsset": "assets/images/ruled4.jpg",
+        "questionColorValue": 0xFF232528,
+        "answerColorValue": 0xFF143275,
+        "hasMobileShadow": True,
+    },
+}
+
+PERSONAS = {
+    "krish": STYLES["1"],
+    "shivam": {
+        "fontFamily": "intentlyR8",
+        "paperAsset": "assets/images/ruled2.jpg",
+        "questionColorValue": 0xFF232528,
+        "answerColorValue": 0xFF143275,
+        "hasMobileShadow": True,
+    },
+    "saurav": STYLES["2"],
+    "shubham": STYLES["3"],
+}
+
+
+def resolve_preset(name: str) -> dict | None:
+    key = name.lower().strip()
+    if key in STYLES:
+        return STYLES[key]
+    for cfg in STYLES.values():
+        if key in cfg["aliases"]:
+            return cfg
+    return PERSONAS.get(key)
+
+VERIFIED_FONTS = [
+    "Writing1", "Writing2", "Writing3", "Writing4", "Writing7", "Writing8",
+    "intentlyR1", "intentlyR8", "intentlyR11", "intentlyR12",
+]
+INCOMPLETE_FONTS = {"Writing5", "intentlyR2"}
+PAPER_ASSETS = [
+    "assets/images/ruled2.jpg",
+    "assets/images/ruled3.jpg",
+    "assets/images/ruled4.jpg",
+    "assets/images/ruled5.jpg",
+    "assets/images/ruled1.jpg",
+    "assets/images/ruled.jpg",
+    "assets/images/ruledAssignment.jpeg",
+    "assets/images/blank.jpeg",
+    "assets/images/blank1.jpg",
+    "assets/images/blankWhite.jpg",
+]
+
+
+def parse_color(val, default):
+    if val is None:
+        return default
+    if isinstance(val, int):
+        return val
+    if isinstance(val, str):
+        s = val.strip().lstrip("#")
+        if s.lower().startswith("0x"):
+            s = s[2:]
+        if len(s) == 6:
+            s = "FF" + s
+        return int(s, 16)
+    raise ValueError(f"Invalid color value: {val}")
+
+
+def cmd_list_styles(_args):
+    print("Locked-In Assignment Styles (--style 1..5):")
+    for num, cfg in STYLES.items():
+        print(f"  [{num}] style{num} / {cfg['aliases'][1]} -> {cfg['label']}")
+
+
+def cmd_list_assets(_args):
+    cmd_list_styles(_args)
+    print("\nLegacy Personas:")
+    for name, cfg in PERSONAS.items():
+        print(f"  - {name:8s} font={cfg['fontFamily']:12s} paper={cfg['paperAsset']}")
+    print("\nVerified Fonts (100% printable ASCII):")
+    for f in VERIFIED_FONTS:
+        print(f"  - {f}")
+    print("\nIncomplete Fonts (missing symbols, avoid for math/code):")
+    for f in sorted(INCOMPLETE_FONTS):
+        print(f"  - {f}")
+    print("\nPaper Assets:")
+    for p in PAPER_ASSETS:
+        exists = "ok" if (APP_DIR / p).exists() else "missing"
+        print(f"  - {p} ({exists})")
+
+
+def cmd_render(args):
+    spec_path = Path(args.spec).expanduser().resolve()
+    if not spec_path.exists():
+        sys.exit(f"Error: spec file not found: {spec_path}")
+
+    with open(spec_path, "r", encoding="utf-8") as f:
+        spec = json.load(f)
+
+    # Apply style or persona defaults (--style CLI flag overrides spec.style / spec.persona)
+    preset_name = args.style or spec.get("style") or spec.get("persona")
+    doc = {}
+    if preset_name:
+        preset = resolve_preset(str(preset_name))
+        if not preset:
+            sys.exit(f"Error: unknown style/persona '{preset_name}'. Run 'assigngen list-styles' to see options 1-5.")
+        for k in ("fontFamily", "paperAsset", "questionColorValue", "answerColorValue", "hasMobileShadow"):
+            doc[k] = preset[k]
+
+    # Copy AssignmentDoc fields (explicit spec fields override style/persona unless --style was passed)
+    for k in [
+        "id", "title", "docType", "heading", "items", "generalContent",
+        "fontFamily", "fontSize", "lineSpacing", "paperAsset", "hasMobileShadow",
+    ]:
+        if k in spec:
+            if args.style and k in ("fontFamily", "paperAsset", "hasMobileShadow"):
+                continue
+            doc[k] = spec[k]
+
+    doc.setdefault("id", spec_path.stem)
+    doc.setdefault("title", spec_path.stem)
+    doc.setdefault("fontFamily", "Writing7")
+    doc.setdefault("paperAsset", "assets/images/ruled2.jpg")
+    doc.setdefault("hasMobileShadow", True)
+    doc["questionColorValue"] = parse_color(
+        spec.get("questionColorValue", spec.get("questionColor")),
+        doc.get("questionColorValue", 0xFF1C1D24),
+    )
+    doc["answerColorValue"] = parse_color(
+        spec.get("answerColorValue", spec.get("answerColor")),
+        doc.get("answerColorValue", 0xFF1B3D8A),
+    )
+
+    # Validate font & paper
+    font = doc["fontFamily"]
+    if font in INCOMPLETE_FONTS and not args.allow_incomplete_font:
+        sys.exit(f"Error: font '{font}' has missing ASCII glyphs. Pick one of: {', '.join(VERIFIED_FONTS)}")
+    if not ((FONTS_DIR / f"{font}.ttf").exists() or (FONTS_DIR / f"{font}.otf").exists()):
+        sys.exit(f"Error: font asset not found for '{font}' in {FONTS_DIR}")
+    if not (APP_DIR / doc["paperAsset"]).exists():
+        sys.exit(f"Error: paperAsset not found: {APP_DIR / doc['paperAsset']}")
+
+    # Inject auto-calibrated paperMetrics & fontCalibration so every font aligns on every page
+    cal_path = APP_DIR / "assets" / "calibration.json"
+    if cal_path.exists():
+        with open(cal_path, "r", encoding="utf-8") as cf:
+            cal = json.load(cf)
+        if "paperMetrics" not in spec and doc["paperAsset"] in cal.get("papers", {}):
+            doc["paperMetrics"] = cal["papers"][doc["paperAsset"]]
+        if "fontCalibration" not in spec and font in cal.get("fonts", {}):
+            doc["fontCalibration"] = cal["fonts"][font]
+
+    # Collect optional PDFs to prepend in IGNOU sequence order
+    prepend = []
+    for key in ["coverPagePdf", "idCardPdf", "questionPaperPdf"]:
+        if spec.get(key):
+            prepend.append(spec[key])
+    for extra in spec.get("prependPdfs", []):
+        prepend.append(extra)
+
+    resolved_prepend = []
+    for p in prepend:
+        pp = Path(p).expanduser()
+        if not pp.is_absolute():
+            pp = (spec_path.parent / pp).resolve()
+        if not pp.exists():
+            sys.exit(f"Error: prepend PDF not found: {pp}")
+        resolved_prepend.append(str(pp))
+
+    out_raw = args.output or spec.get("outputPath") or str(spec_path.with_suffix(".pdf"))
+    out_path = Path(out_raw).expanduser()
+    if not out_path.is_absolute():
+        out_path = (spec_path.parent / out_path).resolve()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(prefix="assigngen_") as tmpdir:
+        tmp_json = Path(tmpdir) / "doc.json"
+        tmp_hw_pdf = Path(tmpdir) / "handwritten.pdf"
+        with open(tmp_json, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False, indent=2)
+
+        env = os.environ.copy()
+        env["ASSIGNMENT_JSON"] = str(tmp_json)
+        env["ASSIGNMENT_OUT"] = str(tmp_hw_pdf)
+
+        proc = subprocess.run(
+            ["flutter", "test", "test/render_assignment.dart"],
+            cwd=str(APP_DIR),
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+        if proc.returncode != 0 or not tmp_hw_pdf.exists():
+            print(proc.stdout)
+            print(proc.stderr, file=sys.stderr)
+            sys.exit(f"Error: flutter render failed (exit {proc.returncode})")
+
+        if resolved_prepend:
+            if not shutil.which("pdfunite"):
+                sys.exit("Error: pdfunite is required to merge prepend PDFs.")
+            merge_cmd = ["pdfunite", *resolved_prepend, str(tmp_hw_pdf), str(out_path)]
+            mproc = subprocess.run(merge_cmd, capture_output=True, text=True)
+            if mproc.returncode != 0:
+                sys.exit(f"Error: pdfunite failed: {mproc.stderr}")
+        else:
+            shutil.copy2(tmp_hw_pdf, out_path)
+
+    print(f"Generated: {out_path} ({out_path.stat().st_size / 1024:.1f} KB)")
+
+    if args.preview:
+        if not shutil.which("pdftoppm"):
+            print("Warning: pdftoppm not found; skipping preview.", file=sys.stderr)
+            return
+        preview_prefix = out_path.with_suffix("")
+        subprocess.run(
+            ["pdftoppm", "-png", "-r", "150", "-f", "1", "-l", "2", str(out_path), str(preview_prefix)],
+            check=False,
+        )
+        print(f"Preview PNGs written with prefix: {preview_prefix}-*.png")
+
+
+def cmd_calibrate(args):
+    from calibrator import calibrate_all
+    debug_dir = Path(args.debug_dir).expanduser().resolve() if args.debug_dir else None
+    data = calibrate_all(APP_DIR, debug_dir=debug_dir)
+    cal_path = APP_DIR / "assets" / "calibration.json"
+    with open(cal_path, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2)
+    print(f"Calibrated {len(data['papers'])} papers and {len(data['fonts'])} fonts -> {cal_path}")
+    if debug_dir:
+        print(f"Debug trace overlays written to: {debug_dir}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Unintently Handwritten Assignment CLI")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_styles = sub.add_parser("list-styles", help="List the 5 locked-in ready-to-use assignment styles")
+    p_styles.set_defaults(func=cmd_list_styles)
+
+    p_list = sub.add_parser("list-assets", help="List locked-in styles, personas, fonts, and paper templates")
+    p_list.set_defaults(func=cmd_list_assets)
+
+    p_cal = sub.add_parser("calibrate", help="Auto-calibrate all paper templates and fonts")
+    p_cal.add_argument("--debug-dir", help="Optional directory to save visual line-trace overlays")
+    p_cal.set_defaults(func=cmd_calibrate)
+
+    p_render = sub.add_parser("render", help="Render an assignment JSON spec to PDF")
+    p_render.add_argument("spec", help="Path to assignment JSON file")
+    p_render.add_argument("-s", "--style", help="Pick locked-in style 1..5 (or style1..style5 / alias)")
+    p_render.add_argument("-o", "--output", help="Output PDF path (overrides spec.outputPath)")
+    p_render.add_argument("--preview", action="store_true", help="Render PNG previews of pages 1-2")
+    p_render.add_argument("--allow-incomplete-font", action="store_true", help="Allow fonts with missing ASCII glyphs")
+    p_render.set_defaults(func=cmd_render)
+
+    args = parser.parse_args()
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

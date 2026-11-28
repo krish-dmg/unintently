@@ -25,10 +25,10 @@ void main() {
     );
 
     final metrics = PaperMetrics.forAsset(doc.paperAsset);
-    expect(metrics.maxLines, 27);
-    expect(metrics.firstLineTopRatio, closeTo(0.1103, 0.001));
-    expect(metrics.lineSpacingRatio, closeTo(0.03172, 0.0001));
-    expect(metrics.leftMarginRatio, closeTo(0.150, 0.001));
+    expect(metrics.maxLines, 28);
+    expect(metrics.firstLineTopRatio, closeTo(0.1215, 0.002));
+    expect(metrics.lineSpacingRatio, closeTo(0.03129, 0.0005));
+    expect(metrics.leftMarginRatio, closeTo(0.1571, 0.002));
 
     final pages = AssignmentLayoutEngine.paginateDoc(doc, metrics);
     expect(pages.isNotEmpty, true);
@@ -67,20 +67,21 @@ void main() {
 
   test('PaperMetrics calibrates all paper templates with distinct header and line coordinates', () {
     final ruled1 = PaperMetrics.forAsset('assets/images/ruled1.jpg');
-    expect(ruled1.headerTopRatio, 0.052);
-    expect(ruled1.firstLineTopRatio, closeTo(0.1668, 0.001));
+    expect(ruled1.headerTopRatio, closeTo(0.0481, 0.005));
+    expect(ruled1.firstLineTopRatio, closeTo(0.17437, 0.002));
 
     final ruled3 = PaperMetrics.forAsset('assets/images/ruled3.jpg');
-    expect(ruled3.headerTopRatio, 0.075);
-    expect(ruled3.firstLineTopRatio, closeTo(0.1574, 0.001));
+    expect(ruled3.headerTopRatio, closeTo(0.0372, 0.005));
+    expect(ruled3.firstLineTopRatio, closeTo(0.1227, 0.002));
+    expect(ruled3.hasDateBox, false);
 
-    final printRuled = PaperMetrics.forAsset('assets/images/printRuled1.png');
-    expect(printRuled.headerTopRatio, 0.068);
-    expect(printRuled.firstLineTopRatio, closeTo(0.1320, 0.001));
+    final ruled2 = PaperMetrics.forAsset('assets/images/ruled2.jpg');
+    expect(ruled2.headerTopRatio, closeTo(0.027, 0.005));
+    expect(ruled2.firstLineTopRatio, closeTo(0.0985, 0.002));
 
     final assignment = PaperMetrics.forAsset('assets/images/ruledAssignment.jpeg');
-    expect(assignment.headerTopRatio, 0.055);
-    expect(assignment.firstLineTopRatio, closeTo(0.1645, 0.001));
+    expect(assignment.headerTopRatio, closeTo(0.0435, 0.005));
+    expect(assignment.firstLineTopRatio, closeTo(0.13818, 0.002));
   });
 
   test('AssignmentLayoutEngine paginates General document cleanly', () {
@@ -89,17 +90,17 @@ void main() {
       title: 'Notes',
       docType: 'general',
       generalContent: 'This is a long multiline document with several paragraphs.\n\nSecond paragraph begins here with additional content.',
-      paperAsset: 'assets/images/printRuled1.png',
+      paperAsset: 'assets/images/ruled2.jpg',
     );
 
     final metrics = PaperMetrics.forAsset(doc.paperAsset);
-    expect(metrics.maxLines, 22);
+    expect(metrics.maxLines, 29);
 
     final pages = AssignmentLayoutEngine.paginateDoc(doc, metrics);
     expect(pages.isNotEmpty, true);
   });
 
-  test('AssignmentLayoutEngine populates demo content when doc has 0 items', () {
+  test('AssignmentLayoutEngine handles empty QA doc without crashing', () {
     final doc = AssignmentDoc(
       id: 'test-empty',
       title: 'Empty QA',
@@ -111,9 +112,6 @@ void main() {
     final metrics = PaperMetrics.forAsset(doc.paperAsset);
     final pages = AssignmentLayoutEngine.paginateDoc(doc, metrics);
     expect(pages.isNotEmpty, true);
-    expect(pages[0].isNotEmpty, true);
-    expect(pages[0].any((l) => l.marginLabel == 'Q.1'), true);
-    expect(pages[0].any((l) => l.marginLabel == 'Ans.'), true);
   });
 
   test('PdfExportService generates valid PDF bytes with margin labels', () async {

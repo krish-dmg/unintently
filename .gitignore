@@ -35,3 +35,8 @@ build/
 *.apk
 apktool_extracted/
 extracted_apk/
+
+# Python cache & generated assignment outputs
+__pycache__/
+*.pyc
+output_assignments/
