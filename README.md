@@ -44,7 +44,9 @@ Every feature in Unintently is fully unlocked, open-source, local-first, and fre
 - **Privacy-First & Local-First:** No accounts, no email logins, and no tracking. All documents live safely on your device.
 - **ChatGPT Companion Extension:** Convert any ChatGPT conversation into a handwritten assignment in seconds via QR scan or instant link.
 - **12 Handcrafted Handwriting Fonts:** From natural student cursive to clean exam script and informal gel-pen notes.
-- **Authentic Paper Backgrounds:** High-resolution ruled notebook pages, assignment registers, college ruled sheets, and blank A4 styles.
+- **Authentic Paper Backgrounds & Mobile Shadow:** High-resolution ruled notebook pages, assignment registers, college ruled sheets, blank A4 styles, and toggleable phone-camera lighting/shadow realism (`PE.jpeg`).
+- **Auto-Calibrated Line Tracing & Alignment:** Per-line baseline and tilt tracking, double-margin clearance, hole-punch avoidance, and font-width wrapping keep handwriting locked onto every scanned ruling.
+- **CLI Batch & AI Generator (`bin/assigngen`):** Generate submission-ready multi-page A4 PDFs directly from JSON specs with 5 locked-in `--style 1..5` presets.
 - **Built-in AI Assistant:** Powered by free, serverless **Cloudflare Workers AI** running open-weight Meta Llama 3 models.
 - **Print-Ready PDF Generation:** Export standard A4 vector PDFs ready for printing or classroom submission.
 - **Zero Notifications:** No push marketing, tracking daemons, or unsolicited alerts.
@@ -104,7 +106,31 @@ The Unintently browser extension connects desktop AI workflows directly to your 
 - **Heavy Paper 5** (`ruled5.jpg`): Parchment-toned register page.
 - **Assignment Sheet** (`ruledAssignment.jpeg`): Formal assignment header sheet.
 - **Blank White A4 & Natural Ivory**: Clean unruled paper formats.
-- **Print-Ready Ruled** (`printRuled1.png`): High-contrast layout for laser & inkjet printing.
+
+---
+
+## Official CLI & 5 Locked-In Styles (`bin/assigngen`)
+
+Generate deterministic, multi-page handwritten PDFs from any JSON Q&A or general document spec using the Flutter PDF engine and auto-calibrated geometry ([ASSIGNMENT_SYSTEM.md](ASSIGNMENT_SYSTEM.md)):
+
+```bash
+# List the 5 locked-in styles
+./bin/assigngen list-styles
+
+# Render an assignment JSON spec to PDF (styles 1..5)
+./bin/assigngen render examples/sample_assignment.json --style 1 -o out.pdf
+
+# Re-calibrate paper rulings and font baselines
+./bin/assigngen calibrate
+```
+
+| Style | Alias | Font | Paper | Description |
+| :---: | :--- | :--- | :--- | :--- |
+| **`1`** | `classic_register` | `Writing7` | `ruled2.jpg` | Bold dark royal-blue technical cursive on Classmate register |
+| **`2`** | `cursive_red` | `intentlyR1` | `ruled5.jpg` | Natural flowing cursive on bright red-margin register |
+| **`3`** | `assignment_sheet` | `Writing2` | `ruledAssignment.jpeg` | Smooth ballpoint on formal assignment sheet |
+| **`4`** | `looseleaf_exam` | `intentlyR11` | `ruled3.jpg` | Crisp upright exam pen on 2-hole punch loose-leaf paper |
+| **`5`** | `ornate_register` | `intentlyR12` | `ruled4.jpg` | Smooth bold ballpoint on Date/Page ornate register |
 
 ---
 
@@ -140,17 +166,24 @@ flutter build apk --release
 
 ```
 unintently/
+├── bin/
+│   ├── assigngen                  # Official CLI for JSON-to-PDF rendering & styles
+│   └── calibrator.py              # Per-line paper ruling, tilt & font auto-calibrator
+├── examples/
+│   └── sample_assignment.json     # Minimal assignment JSON template
 ├── unintently_app/                # Flutter application
 │   ├── assets/
+│   │   ├── calibration.json       # Auto-calibrated line, margin & font metrics
 │   │   ├── fonts/                 # 12 recovered handwriting TTF/OTF fonts
-│   │   ├── images/                # Authentic ruled paper backgrounds
+│   │   ├── images/                # Authentic ruled paper backgrounds & PE.jpeg shadow
 │   │   └── branding/              # Modern minimalist vector logo
 │   └── lib/
 │       ├── models/                # Local document & preset definitions
-│       ├── services/              # Offline storage, Cloudflare AI, PDF engine
+│       ├── services/              # Layout engine, PDF exporter, storage, Cloudflare AI
 │       ├── theme/                 # Clean ink palette & modern themes
 │       └── screens/               # Interactive canvas editor & document gallery
 ├── cloudflare_worker/             # Serverless Cloudflare AI backend (Llama 3)
+├── ASSIGNMENT_SYSTEM.md           # CLI, JSON schema & alignment specification
 ├── .github/
 │   ├── workflows/ci.yml           # Automated build verification
 │   └── ISSUE_TEMPLATE/            # Community issue templates
@@ -168,8 +201,8 @@ unintently/
 - [x] Local-first offline storage without accounts or logins
 - [x] Multi-line live handwriting editor with customizable ink color, size, and spacing
 - [x] Serverless Cloudflare Workers AI integration for assignment generation
-- [x] High-resolution A4 PDF export with embedded textures
-- [ ] Multi-page pagination with automatic text reflow
+- [x] High-resolution A4 PDF export with embedded textures and mobile shadow realism
+- [x] Multi-page pagination with automatic text reflow and per-line ruling calibration
 - [ ] Diagram & image insertion overlay directly on notebook sheets
 - [ ] Web PWA deployment via Cloudflare Pages
 
